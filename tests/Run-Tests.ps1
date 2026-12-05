@@ -209,4 +209,36 @@ Test-Case 'End-to-end: failed clone keeps previous submission and diagnostics' {
     Assert-True ($failedRuns.Count -eq 1) 'Failed run was not retained'
     Assert-True (Test-Path -LiteralPath (Join-Path $failedRuns[0].FullName 'pipeline.log')) 'Failed run log missing'
 }
+Test-Case 'Individual attachments run together without a lib directory' {
+    $flat = Join-Path $caseRoot 'flat-submission'
+    New-Item -ItemType Directory -Path $flat | Out-Null
+    Copy-Item -LiteralPath $pipeline, (Join-Path $root 'requirements.txt') -Destination $flat
+    foreach ($name in @('FileUtils.ps1', 'ConfigAssert.ps1', 'BuildUtils.ps1', 'PipelineTasks.ps1', 'download_file.py')) {
+        Copy-Item -LiteralPath (Join-Path $root "lib/$name") -Destination $flat
+    }
+    $flatConfig = "@{ output = @{ zip_name = 'FlatSubmission'; generated_dir = './Generated' }; works = @(@{ work_folder_name = '01_Flat'; local_source_path = '$escapedSource' }) }"
+    Set-Content -LiteralPath (Join-Path $flat 'config.psd1') -Value $flatConfig -Encoding UTF8
+    $null = Invoke-NativeCommand $Shell @('-NoProfile', '-File', (Join-Path $flat 'PortfolioPipeline.ps1'), '-SkipDownload')
+    Assert-True (Test-Path -LiteralPath (Join-Path $flat 'Generated/FlatSubmission/01_Flat/SourceCode/src/nested/main.cpp')) 'Flat attachment layout failed'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $flat 'lib'))) 'Flat test accidentally used a lib directory'
+}
+Test-Case 'Missing helpers return a clear nonzero error' {
+    $incomplete = Join-Path $caseRoot 'incomplete-submission'
+    New-Item -ItemType Directory -Path $incomplete | Out-Null
+    Copy-Item -LiteralPath $pipeline -Destination $incomplete
+    $log = Join-Path $caseRoot 'missing-helpers.log'
+    Assert-Throws { Invoke-NativeCommand $Shell @('-NoProfile', '-File', (Join-Path $incomplete 'PortfolioPipeline.ps1')) $log } 'Missing helpers were ignored'
+    Assert-True ((Get-Content -LiteralPath $log -Raw) -match 'Required helpers are missing') 'Missing-helper diagnostic was not clear'
+}
+Test-Case 'Selected flat-layout Python helper path reaches the download task' {
+    function Download-ProgramSpec {
+        param([string]$SpecId, [string]$WorkPath, [string]$PythonCommand, [string]$PyScriptPath)
+        Set-Content -LiteralPath (Join-Path $WorkPath 'helper-path.txt') -Value $PyScriptPath
+    }
+    $helperStage = Join-Path $caseRoot 'flat-helper-stage'
+    $customHelper = Join-Path $caseRoot 'flat-submission/download_file.py'
+    $helperWork = @{ work_folder_name = 'helper'; local_source_path = $source; google_drive_file_id = 'test-id' }
+    $null = Invoke-CollectWork -Work $helperWork -Output @{} -RootPath $root -WorkTemp (Join-Path $caseRoot 'flat-helper-temp') -WorkStage $helperStage -PyScriptPath $customHelper -SkipSmokeTest
+    Assert-True ((Get-Content -LiteralPath (Join-Path $helperStage 'helper-path.txt') -Raw).Trim() -eq $customHelper) 'Download used the repository lib path instead of the selected helper'
+}
 Write-Host "$script:passed PowerShell checks passed. Test evidence: $caseRoot" -ForegroundColor Green

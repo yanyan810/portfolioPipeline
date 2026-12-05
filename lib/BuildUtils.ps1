@@ -45,11 +45,25 @@ function Initialize-PipelineEnvironment {
         $req = Join-Path $RootPath 'requirements.txt'
         if (-not (Test-Path -LiteralPath $req -PathType Leaf)) { throw 'requirements.txt was not found.' }
         Write-Host (Invoke-NativeCommand $PythonCommand @('--version'))
-        try { $null = Invoke-NativeCommand $PythonCommand @('-c', 'import googleapiclient, google_auth_oauthlib, google.auth') }
+        $checkVersions = @'
+import importlib.metadata as metadata
+from pathlib import Path
+import sys
+for line in Path(sys.argv[1]).read_text(encoding='utf-8-sig').splitlines():
+    line = line.strip()
+    if not line or line.startswith('#'):
+        continue
+    name, wanted = line.split('==', 1)
+    actual = metadata.version(name.strip())
+    if actual != wanted.strip():
+        raise RuntimeError(f'{name}: expected {wanted}, installed {actual}')
+import googleapiclient, google_auth_oauthlib, google.auth
+'@
+        try { $null = Invoke-NativeCommand $PythonCommand @('-c', $checkVersions, $req) }
         catch {
             Write-Host 'Installing Google Drive dependencies...'
             Write-Host (Invoke-NativeCommand $PythonCommand @('-m', 'pip', 'install', '-r', $req, '--no-warn-script-location'))
-            $null = Invoke-NativeCommand $PythonCommand @('-c', 'import googleapiclient, google_auth_oauthlib, google.auth')
+            $null = Invoke-NativeCommand $PythonCommand @('-c', $checkVersions, $req)
         }
     }
 }

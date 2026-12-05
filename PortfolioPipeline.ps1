@@ -1,7 +1,7 @@
 #requires -Version 5.1
 [CmdletBinding()]
 param(
-    [string]$ConfigPath = (Join-Path $PSScriptRoot 'config.psd1'),
+    [string]$ConfigPath = 'config.psd1',
     [string]$TargetWork,
     [switch]$SkipDownload,
     [switch]$SkipBuild,
@@ -12,13 +12,21 @@ param(
     [string]$PythonCommand = 'python'
 )
 $ErrorActionPreference = 'Stop'
-foreach ($library in @('FileUtils', 'ConfigAssert', 'BuildUtils', 'PipelineTasks')) {
-    . (Join-Path $PSScriptRoot "lib/$library.ps1")
-}
 $runDir = $null
 $succeeded = $false
 $transcribing = $false
 try {
+    # Individual LMS attachments may be downloaded into one flat directory.
+    # Support both that layout and the repository's original lib/ directory.
+    $libraryNames = @('FileUtils', 'ConfigAssert', 'BuildUtils', 'PipelineTasks')
+    $libraryDir = $null
+    foreach ($candidate in @((Join-Path $PSScriptRoot 'lib'), $PSScriptRoot)) {
+        $missing = @($libraryNames | Where-Object { -not (Test-Path -LiteralPath (Join-Path $candidate ('{0}.ps1' -f $_)) -PathType Leaf) })
+        if ($missing.Count -eq 0) { $libraryDir = $candidate; break }
+    }
+    if (-not $libraryDir) { throw 'Required helpers are missing: FileUtils.ps1, ConfigAssert.ps1, BuildUtils.ps1, PipelineTasks.ps1. Place them in lib/ or next to PortfolioPipeline.ps1.' }
+    foreach ($library in $libraryNames) { . (Join-Path $libraryDir "$library.ps1") }
+    $pythonScriptPath = Join-Path $libraryDir 'download_file.py'
     if ($CheckEnvironmentOnly) {
         Initialize-PipelineEnvironment $PSScriptRoot $PythonCommand -RequireGit -RequirePython
         Write-Host 'Environment check completed.' -ForegroundColor Green
@@ -44,6 +52,7 @@ try {
     New-Item -ItemType Directory -Path $packageStage | Out-Null
     $needsGit = @($selected | Where-Object { $_.git_repository_url }).Count -gt 0
     $needsPython = -not $SkipDownload -and @($selected | Where-Object { ($_.google_drive_file_id -and -not $UseCachedSpecs) -or $_.google_drive_zip_id }).Count -gt 0
+    if ($needsPython -and -not (Test-Path -LiteralPath $pythonScriptPath -PathType Leaf)) { throw "Python download helper not found: $pythonScriptPath" }
     Initialize-PipelineEnvironment $PSScriptRoot $PythonCommand -RequireGit:$needsGit -RequirePython:$needsPython
     $results = @()
     $index = 0
@@ -55,6 +64,7 @@ try {
             WorkTemp = (Join-Path $runDir ('work_{0:00}' -f $index))
             WorkStage = (Join-Path $packageStage $work.work_folder_name)
             PythonCommand = $PythonCommand
+            PyScriptPath = $pythonScriptPath
             SkipDownload = $SkipDownload; SkipBuild = $SkipBuild; SkipSmokeTest = $SkipSmokeTest
             UseCachedSpecs = $UseCachedSpecs
         }

@@ -2,6 +2,20 @@
 
 授業資料02〜07に沿って、作品のソース、説明資料、実行ファイルを収集し、提出用フォルダとZIPを作るPowerShellパイプラインです。
 
+## 課題そのものへの再提出（2026-12-06）
+
+課題の提出物はツールのソースです。生成した作品ZIPを提出するものではありません。ZIPは採点非対応のため、次のコマンドで必要な8ファイルと確認用テキスト1ファイルをまとめ、9件を個別添付します。
+
+```powershell
+.\tools\Prepare-Submission.ps1
+```
+
+出力は `Generated/Resubmission_実行日/` です。`PortfolioPipeline.ps1` を必須の「ツール本体」欄へ置き、残り8件は別の添付欄へ追加してください。`requirements.txt` は1件だけにし、`download_file.py` を入れ忘れないようにします。`PortfolioPipeline_source.txt` は全8ファイルの内容をまとめた確認用の写しであり、実行用スクリプトではありません。添付のテキストが採点システムで確実に認識されることまでは確認できていません。
+
+個別添付した実行用8ファイルはすべて同じフォルダに置いて実行できます。GitHub上の通常の `lib/` 構成でも動きます。`credentials.json` と `token.json` は提出しません。提出コメントには [docs/resubmission-comment.txt](docs/resubmission-comment.txt) の説明を利用できます。
+
+`requirements.txt` は開発用Python 3.12.10に実際に導入されていた `google-api-python-client==2.201.0`、`google-auth-httplib2==0.4.4`、`google-auth-oauthlib==1.5.0` へ固定しました。環境確認時にはimportだけでなく、これら3件の導入済みバージョンも照合し、不一致なら `pip install -r requirements.txt` で合わせます。これは主要パッケージの固定であり、推移的依存関係すべてを固定するロックファイルではありません。
+
 ## 今回の作品設定
 
 `config.psd1` に次を設定しています。

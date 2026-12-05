@@ -1,0 +1,19 @@
+ツール本体は PowerShell のシェルスクリプト「PortfolioPipeline.ps1」です。本体と必要な補助ファイルを、ZIPにせず個別に添付し直しました。
+
+提出ファイルは次の9件です。
+1. PortfolioPipeline.ps1（ツール本体・実行開始点）
+2. requirements.txt（動作確認した主要3パッケージのバージョンを固定）
+3. config.psd1（作品・出力設定）
+4. BuildUtils.ps1
+5. ConfigAssert.ps1
+6. FileUtils.ps1
+7. PipelineTasks.ps1
+8. download_file.py（Google Drive取得処理）
+9. PortfolioPipeline_source.txt（上記8ファイルのソース全文をまとめた確認用テキスト）
+
+PS1等の添付内容を表示できない場合に備えて、同じソース全文をテキスト形式でも添付しています。実行用は1〜8、9は内容確認用です。認証情報の credentials.json と token.json は含めていません。
+
+本体のリポジトリ上の場所:
+https://github.com/yanyan810/portfolioPipeline/blob/main/PortfolioPipeline.ps1
+
+本体・補助ファイルは、従来のlibフォルダ構成に加えて、個別添付した8ファイルを同じフォルダへ置いた状態にも対応しています。

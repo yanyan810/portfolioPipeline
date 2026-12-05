@@ -75,7 +75,7 @@ function Test-ExecutableSmoke {
 }
 
 function Invoke-CollectWork {
-    param([hashtable]$Work, [hashtable]$Output, [string]$RootPath, [string]$WorkTemp, [string]$WorkStage, [string]$PythonCommand, [switch]$SkipDownload, [switch]$SkipBuild, [switch]$SkipSmokeTest, [switch]$UseCachedSpecs)
+    param([hashtable]$Work, [hashtable]$Output, [string]$RootPath, [string]$WorkTemp, [string]$WorkStage, [string]$PythonCommand, [switch]$SkipDownload, [switch]$SkipBuild, [switch]$SkipSmokeTest, [switch]$UseCachedSpecs, [string]$PyScriptPath)
     New-Item -ItemType Directory -Path $WorkTemp, $WorkStage | Out-Null
     $source = Join-Path $WorkTemp 'Source'
     $projFolder = if ($Output.project_folder_name) { $Output.project_folder_name } else { 'SourceCode' }
@@ -94,7 +94,7 @@ function Invoke-CollectWork {
         }
         if (Test-Path -LiteralPath $source) { Copy-ItemWithExclude $source (Join-Path $WorkStage $projFolder) $excludes }
     }
-    $pythonScript = Join-Path $RootPath 'lib/download_file.py'
+    $pythonScript = if ($PyScriptPath) { $PyScriptPath } else { Join-Path $RootPath 'lib/download_file.py' }
     if ($Work.google_drive_file_id -and -not $SkipDownload) {
         if ($UseCachedSpecs) {
             $cached = Join-Path $RootPath ('inputs/specs/' + $Work.google_drive_file_id + '.pdf')
